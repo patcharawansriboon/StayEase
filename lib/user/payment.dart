@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../services/mock_service.dart';
 
 import '../widgets/app_sizes.dart';
+
 class PaymentScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onSubmit;
@@ -45,9 +46,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final value = total is num ? total.toDouble() : double.tryParse('$total');
     if (value == null) return '$total';
     final whole = value.toInt().toString().replaceAllMapped(
-          RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-          (m) => '${m.group(1)},',
-        );
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+      (m) => '${m.group(1)},',
+    );
     final decimals = ((value - value.truncateToDouble()) * 100)
         .round()
         .toString()
@@ -81,8 +82,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
         fileName: _proofImage?.name,
       );
       print('🔍 PAYMENT DEBUG: proofUrl=$proofUrl');
-      final ok = await mockService.updateBillStatus(bid, 'review',
-          paymentProofUrl: proofUrl);
+      final ok = await mockService.updateBillStatus(
+        bid,
+        'review',
+        paymentProofUrl: proofUrl,
+      );
       print('🔍 PAYMENT DEBUG: updateStatus ok=$ok');
     } else {
       print('⚠️ PAYMENT DEBUG: Missing bill id, skipping upload!');
@@ -91,6 +95,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     setState(() => _isSubmitting = false);
     widget.onSubmit?.call();
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -175,8 +180,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ),
             child: Row(
               children: const [
-                Icon(Icons.description_outlined,
-                    size: 20, color: Color(0xFF4F8FDB)),
+                Icon(
+                  Icons.description_outlined,
+                  size: 20,
+                  color: Color(0xFF4F8FDB),
+                ),
                 SizedBox(width: 8),
                 Text(
                   'ข้อมูลการชำระเงิน',
@@ -288,9 +296,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   // ---- QR card ----
   Widget _buildQrCard() {
-    final qrUrl = (widget.currentBill['qrImageUrl'] ??
-            widget.currentBill['qr_image_url'])
-        ?.toString() ??
+    final qrUrl =
+        (widget.currentBill['qrImageUrl'] ?? widget.currentBill['qr_image_url'])
+            ?.toString() ??
         '';
 
     return Container(
@@ -412,8 +420,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.verified_user,
-              size: 22, color: Color(0xFF4CAF50)),
+          const Icon(Icons.verified_user, size: 22, color: Color(0xFF4CAF50)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -447,40 +454,46 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   // ---- Attach proof row ----
   Widget _buildAttachProof() {
-    return GestureDetector(
-      onTap: _attachProof,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF4F8FD),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: _proofImage == null
-            ? Row(
-                children: [
-                  const Icon(Icons.add_photo_alternate_outlined,
-                      size: 22, color: Color(0xFF4F8FDB)),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'แนบหลักฐานการโอน',
-                      style: TextStyle(
-                        fontFamily: 'Noto Sans Thai',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFF1A1A2E),
-                      ),
-                    ),
+    final hasProof = _proofBytes != null;
+    final status = widget.currentBill['status']?.toString() ?? '';
+    final statusLabel = widget.currentBill['status_label']?.toString() ?? '';
+    final isReviewing =
+        status == 'review' ||
+        statusLabel == 'รอตรวจสอบ' ||
+        (status == 'pending' && statusLabel.contains('ตรวจสอบ'));
+    final canRemove = hasProof && !_isSubmitting && !isReviewing;
+
+    final content = !hasProof
+        ? Row(
+            children: [
+              const Icon(
+                Icons.add_photo_alternate_outlined,
+                size: 22,
+                color: Color(0xFF4F8FDB),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'แนบหลักฐานการโอน',
+                  style: TextStyle(
+                    fontFamily: 'Noto Sans Thai',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF1A1A2E),
                   ),
-                  Icon(
-                    Icons.chevron_right,
-                    size: 22,
-                    color: const Color(0xFF4F8FDB).withValues(alpha: 0.7),
-                  ),
-                ],
-              )
-            : GestureDetector(
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                size: 22,
+                color: const Color(0xFF4F8FDB).withValues(alpha: 0.7),
+              ),
+            ],
+          )
+        : Stack(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () {
                   if (_proofBytes == null) return;
                   showDialog(
@@ -492,39 +505,54 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     ),
                   );
                 },
-                child: Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.memory(
-                      _proofBytes!,
-                      height: 160,
-                      width: double.infinity,
-                      fit: BoxFit.contain,
-                    ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.memory(
+                    _proofBytes!,
+                    height: 160,
+                    width: double.infinity,
+                    fit: BoxFit.contain,
                   ),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: GestureDetector(
-                      onTap: () => setState(() {
-                        _proofImage = null;
-                        _proofBytes = null;
-                      }),
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Colors.black54,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.close,
-                            size: 16, color: Colors.white),
+                ),
+              ),
+              if (canRemove)
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() {
+                      _proofImage = null;
+                      _proofBytes = null;
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: const BoxDecoration(
+                        color: Colors.black54,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.close,
+                        size: 16,
+                        color: Colors.white,
                       ),
                     ),
                   ),
-                ],
-              ),
-              ),
+                ),
+            ],
+          );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: hasProof || isReviewing ? null : _attachProof,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF4F8FD),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: content,
       ),
     );
   }
@@ -533,10 +561,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget _buildSubmitButton() {
     final status = widget.currentBill['status']?.toString() ?? '';
     final statusLabel = widget.currentBill['status_label']?.toString() ?? '';
-    final isReviewing = status == 'review' ||
+    final isReviewing =
+        status == 'review' ||
         statusLabel == 'รอตรวจสอบ' ||
         status == 'pending' && statusLabel.contains('ตรวจสอบ');
-    
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       child: SizedBox(
@@ -550,8 +579,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
             backgroundColor: isReviewing
                 ? const Color(0xFFD9D9D9)
                 : (_proofBytes != null
-                    ? const Color(0xFF4F8FDB)
-                    : const Color(0xFFD9D9D9)),
+                      ? const Color(0xFF4F8FDB)
+                      : const Color(0xFFD9D9D9)),
             disabledBackgroundColor: const Color(0xFFD9D9D9),
             elevation: 0,
             shape: RoundedRectangleBorder(
